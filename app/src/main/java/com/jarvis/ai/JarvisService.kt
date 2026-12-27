@@ -3,6 +3,7 @@ package com.jarvis.ai
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.os.Bundle
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -22,6 +23,7 @@ class JarvisService : AccessibilityService() {
 
     fun goHome() = performGlobalAction(GLOBAL_ACTION_HOME)
     fun goBack() = performGlobalAction(GLOBAL_ACTION_BACK)
+    fun openNotifications() = performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
 
     fun clickText(text: String): Boolean {
         val rootNode = rootInActiveWindow ?: return false
@@ -41,6 +43,32 @@ class JarvisService : AccessibilityService() {
         return false
     }
 
+    fun typeText(textToType: String): Boolean {
+        val rootNode = rootInActiveWindow ?: return false
+        val focusedNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focusedNode != null && focusedNode.isEditable) {
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, textToType)
+            }
+            return focusedNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        }
+        return findAndTypeInEditable(rootNode, textToType)
+    }
+
+    private fun findAndTypeInEditable(node: AccessibilityNodeInfo?, text: String): Boolean {
+        if (node == null) return false
+        if (node.isEditable) {
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+            }
+            return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        }
+        for (i in 0 until node.childCount) {
+            if (findAndTypeInEditable(node.getChild(i), text)) return true
+        }
+        return false
+    }
+
     fun scrollDown() {
         val path = Path().apply {
             moveTo(500f, 1500f)
@@ -52,4 +80,3 @@ class JarvisService : AccessibilityService() {
         dispatchGesture(gesture, null, null)
     }
 }
- 
