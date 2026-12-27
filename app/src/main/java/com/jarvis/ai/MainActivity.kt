@@ -193,7 +193,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             speak(jsonStr)
         }
     }
-
+ 
     private fun openAppByName(appName: String) {
         val pm = packageManager
         val packages = pm.getInstalledApplications(PackageManager.GET_META_DATA)
