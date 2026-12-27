@@ -130,8 +130,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }))
         }
 
+        val apiUrl = "https://googleapis.com{BuildConfig.GEMINI_API_KEY}"
+
         val request = Request.Builder()
-            .url("https://googleapis.com{BuildConfig.GEMINI_API_KEY}")
+            .url(apiUrl)
             .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
