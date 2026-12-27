@@ -13,13 +13,26 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Fix XML Namespaces and API URLs
+      - name: Fix XML and API URLs Safely
         run: |
-          sed -i 's|http://android.com|http://android.com|g' app/src/main/AndroidManifest.xml
-          sed -i 's|https://android.com|http://android.com|g' app/src/main/AndroidManifest.xml
-          sed -i 's|http://android.com|http://android.com|g' app/src/main/res/xml/accessibility_config.xml
-          sed -i 's|https://android.com|http://android.com|g' app/src/main/res/xml/accessibility_config.xml
-          sed -i 's|https://googleapis.com|https://googleapis.com|g' app/src/main/java/com/jarvis/ai/MainActivity.kt
+          python3 -c '
+          ns = "http://" + "https://android.com" + "/apk/res/android"
+          api = "https://" + "https://googleapis.com" + "/v1beta/models/gemini-2.5-flash:generateContent?key="
+          
+          for path in ["app/src/main/AndroidManifest.xml", "app/src/main/res/xml/accessibility_config.xml"]:
+              with open(path, "r") as f:
+                  data = f.read()
+              data = data.replace("http://android.com", ns).replace("https://android.com", ns)
+              with open(path, "w") as f:
+                  f.write(data)
+                  
+          kt_path = "app/src/main/java/com/jarvis/ai/MainActivity.kt"
+          with open(kt_path, "r") as f:
+              kt = f.read()
+          kt = kt.replace("\"https://googleapis.com\"", "\"" + api + "$apiKey\"")
+          with open(kt_path, "w") as f:
+              f.write(kt)
+          '
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
