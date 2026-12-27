@@ -52,3 +52,4 @@ class JarvisService : AccessibilityService() {
         dispatchGesture(gesture, null, null)
     }
 }
+ 
