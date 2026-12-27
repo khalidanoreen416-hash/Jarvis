@@ -1,6 +1,7 @@
 package com.jarvis.ai
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -10,8 +11,10 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import kotlinx.coroutines.*
@@ -28,18 +31,35 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var tts: TextToSpeech
     private lateinit var speechRecognizer: SpeechRecognizer
     private lateinit var statusText: TextView
+    private lateinit var apiKeyInput: EditText
     private val client = OkHttpClient()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val prefs = getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE)
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(50, 100, 50, 50)
+            setPadding(50, 80, 50, 50)
+        }
+
+        apiKeyInput = EditText(this).apply {
+            hint = "Yahan Gemini API Key paste karein"
+            setText(prefs.getString("api_key", ""))
+        }
+
+        val btnSaveKey = Button(this).apply {
+            text = "API Key Save Karein"
+            setOnClickListener {
+                val key = apiKeyInput.text.toString().trim()
+                prefs.edit().putString("api_key", key).apply()
+                Toast.makeText(this@MainActivity, "API Key Save Ho Gayi!", Toast.LENGTH_SHORT).show()
+            }
         }
 
         statusText = TextView(this).apply {
-            text = "Jarvis Tayyar Hai..."
+            text = "\nJarvis Tayyar Hai..."
             textSize = 20f
         }
 
@@ -55,6 +75,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
+        layout.addView(apiKeyInput)
+        layout.addView(btnSaveKey)
         layout.addView(statusText)
         layout.addView(btnListen)
         layout.addView(btnAccess)
@@ -104,15 +126,21 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun processCommand(userQuery: String) {
+        val savedKey = getSharedPreferences("JarvisPrefs", Context.MODE_PRIVATE).getString("api_key", "") ?: ""
+        if (savedKey.isEmpty()) {
+            speak("Pehle apni Gemini API key save karein.")
+            return
+        }
+
         CoroutineScope(Dispatchers.IO).launch {
-            val response = askGemini(userQuery)
+            val response = askGemini(userQuery, savedKey)
             withContext(Dispatchers.Main) {
                 executeAction(response)
             }
         }
     }
 
-    private fun askGemini(prompt: String): String {
+    private fun askGemini(prompt: String, apiKey: String): String {
         val systemInstruction = """
             Tum Jarvis ho, ek smart AI phone assistant. User Urdu/English mein baat karega.
             Agar user phone control karne ko kahe toh SIRF JSON return karo:
@@ -130,7 +158,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }))
         }
 
-        val apiUrl = "https://googleapis.com{BuildConfig.GEMINI_API_KEY}"
+        val apiUrl = "https://googleapis.com"
 
         val request = Request.Builder()
             .url(apiUrl)
@@ -143,7 +171,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
             text.replace("```json", "").replace("```", "").trim()
         } catch (e: Exception) {
-            """{"action":"chat","reply":"Internet ya API mein masla aa raha hai."}"""
+            """{"action":"chat","reply":"Internet ya API key check karein."}"""
         }
     }
 
