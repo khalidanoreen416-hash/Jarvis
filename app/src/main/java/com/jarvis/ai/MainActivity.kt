@@ -284,11 +284,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         setupSpeechRecognizer()
     }
-    private fun setupOrbAnimation() {
+        private fun setupOrbAnimation() {
         val scaleX = PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.18f)
         val scaleY = PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.18f)
         orbAnimator = ObjectAnimator.ofPropertyValuesHolder(jarvisOrb, scaleX, scaleY).apply {
-            duration = 600
+            duration = 500
             repeatCount = ValueAnimator.INFINITE
             repeatMode = ValueAnimator.REVERSE
         }
@@ -296,23 +296,36 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun animateOrb(active: Boolean) {
         if (!::orbAnimator.isInitialized) return
-        if (active) {
-            if (!orbAnimator.isRunning) orbAnimator.start()
-        } else {
-            orbAnimator.cancel()
-            jarvisOrb.scaleX = 1f
-            jarvisOrb.scaleY = 1f
+        runOnUiThread {
+            if (active) {
+                if (!orbAnimator.isRunning) orbAnimator.start()
+            } else {
+                orbAnimator.cancel()
+                jarvisOrb.scaleX = 1f
+                jarvisOrb.scaleY = 1f
+            }
         }
     }
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
-            val result = tts.setLanguage(Locale("ur", "PK"))
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            val hiResult = tts.setLanguage(Locale("hi", "IN"))
+            if (hiResult == TextToSpeech.LANG_MISSING_DATA || hiResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                 tts.language = Locale.US
             }
-            val name = getSharedPreferences("JarvisProPrefs", Context.MODE_PRIVATE).getString("user_name", "Sir")
-            speak("Welcome back $name. System online hai.")
+            tts.setPitch(0.95f)
+            tts.setSpeechRate(1.0f)
+
+            tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) { animateOrb(true) }
+                override fun onDone(utteranceId: String?) { animateOrb(false) }
+                override fun onError(utteranceId: String?) { animateOrb(false) }
+            })
+
+            val name = getSharedPreferences("JarvisProPrefs", Context.MODE_PRIVATE).getString("user_name", "Boss")
+            speak("Khush aamdeed $name! Main Jarvis hoon, aapka personal AI assistant. Bataiye aaj main aapki kya madad kar sakta hoon?")
+        } else {
+            Toast.makeText(this, "Phone ki TTS Awaaz engine on karein", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -343,6 +356,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun startListening() {
+        if (::tts.isInitialized && tts.isSpeaking) {
+            tts.stop()
+            animateOrb(false)
+        }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ur-PK")
@@ -352,12 +369,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun speak(text: String) {
         statusText.text = text
-        animateOrb(true)
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, null)
-        CoroutineScope(Dispatchers.Main).launch {
-            delay((text.length * 65L).coerceIn(1500L, 6000L))
-            animateOrb(false)
+        val params = Bundle().apply {
+            putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f)
         }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "JARVIS_SPEECH")
     }
 
     private fun processCommand(userQuery: String) {
@@ -375,8 +390,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+
     private fun askSelectedAI(prompt: String, provider: String, apiKey: String, userName: String): String {
-        val systemInstruction = "Tum Jarvis ho, $userName ka personal AI assistant. User Urdu/Hindi/English mein baat karega. Tumhe HAMESHA sirf valid JSON return karna hai, koi extra text nahi: " +
+                val systemInstruction = "Tum Jarvis ho, $userName ka personal AI assistant. User Urdu/Hindi/English mein baat karega. Tumhe apna reply HAMESHA Roman Urdu (English alphabets) mein dena hai taake voice engine saaf bol sake, Urdu script use mat karna. SIRF valid JSON return karo: " +
                 "- Koi bhi mobile app kholne ke liye: {\"action\":\"open_app\",\"target\":\"App Name\",\"reply\":\"Jee $userName, khol raha hoon\"} " +
                 "- Screen par kisi button ya text par click karne ke liye: {\"action\":\"click\",\"target\":\"Button Text\",\"reply\":\"Click kar diya\"} " +
                 "- Screen ke search box ya chat mein kuch likhne ke liye: {\"action\":\"type\",\"target\":\"Likha jane wala text\",\"reply\":\"Likh diya hai\"} " +
@@ -384,7 +400,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 "- Home screen par jane ke liye: {\"action\":\"home\",\"reply\":\"Home screen par aa gaye\"} " +
                 "- Neeche scroll karne ke liye: {\"action\":\"scroll\",\"reply\":\"Scroll kar raha hoon\"} " +
                 "- Notification panel kholne ke liye: {\"action\":\"notifications\",\"reply\":\"Notifications khol diye\"} " +
-                "- Agar koi bhi sawal ho ya aam baat ho toh: {\"action\":\"chat\",\"reply\":\"Tumhara mukammal aur smart jawab yahan\"}"
+                "- Agar koi bhi sawal ho ya aam baat ho toh: {\"action\":\"chat\",\"reply\":\"Tumhara mukammal jawab Roman Urdu mein\"}"
 
         return try {
             when (provider) {
